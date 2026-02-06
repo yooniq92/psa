@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Trace Debugger</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #ffffff;
+            color: #202124;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            padding: 16px 0;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #202124;
+        }
+
+        /* Input Section */
+        .input-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            align-items: center;
+        }
+
+        #taskInput {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        #taskInput:focus {
+            outline: none;
+            border-color: #1a73e8;
+        }
+
+        #modeSelect {
+            padding: 10px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            background: white;
+            cursor: pointer;
+        }
+
+        #modeSelect:focus {
+            outline: none;
+            border-color: #1a73e8;
+        }
+
+        #executeBtn {
+            padding: 10px 20px;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        #executeBtn:hover {
+            background: #1765cc;
+        }
+
+        #executeBtn:disabled {
+            background: #dadce0;
+            cursor: not-allowed;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: #f1f3f4;
+            border-radius: 16px;
+            font-size: 13px;
+        }
+
+        .stat-label {
+            color: #5f6368;
+        }
+
+        .stat-value {
+            font-weight: 500;
+            color: #202124;
+        }
+
+        /* Result Section */
+        .result-section {
+            background: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .result-section h3 {
+            font-size: 13px;
+            font-weight: 500;
+            color: #5f6368;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .result-content {
+            font-size: 14px;
+            color: #202124;
+        }
+
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 450px;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Trace Panel */
+        .trace-panel {
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e8eaed;
+            font-size: 13px;
+            font-weight: 500;
+            color: #5f6368;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .trace-content {
+            padding: 16px;
+            min-height: 300px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .empty-state {
+            color: #9aa0a6;
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 14px;
+        }
+
+        /* Trace Nodes */
+        .trace-node {
+            margin: 4px 0;
+        }
+
+        .node-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .node-row:hover {
+            background: #f1f3f4;
+        }
+
+        .node-row.selected {
+            background: #e8f0fe;
+        }
+
+        .node-indent {
+            display: flex;
+            align-items: center;
+        }
+
+        .node-toggle {
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #5f6368;
+            font-size: 10px;
+        }
+
+        .node-type {
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .node-type.supervisor {
+            background: #e6f4ea;
+            color: #137333;
+        }
+
+        .node-type.subagent {
+            background: #fce8e6;
+            color: #d93025;
+        }
+
+        .node-type.function {
+            background: #e6f4ea;
+            color: #137333;
+        }
+
+        .node-type.llm_call,
+        .node-type.llm {
+            background: #fef7e0;
+            color: #b06000;
+        }
+
+        .node-type.tool {
+            background: #e8f0fe;
+            color: #1a73e8;
+        }
+
+        .node-type.library {
+            background: #f3e8fd;
+            color: #7c3aed;
+        }
+
+        .node-type.internal {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .node-type.chain {
+            background: #f1f3f4;
+            color: #5f6368;
+        }
+
+        .lib-badge {
+            font-size: 9px;
+            padding: 1px 4px;
+            border-radius: 3px;
+            margin-left: 6px;
+            font-weight: 500;
+        }
+
+        .lib-badge.external {
+            background: #f3e8fd;
+            color: #7c3aed;
+        }
+
+        .lib-badge.internal {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .node-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: #202124;
+        }
+
+        .node-duration {
+            margin-left: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: #9aa0a6;
+        }
+
+        .node-children {
+            margin-left: 24px;
+            border-left: 1px solid #e8eaed;
+            padding-left: 8px;
+        }
+
+        /* Details Panel */
+        .details-panel {
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .details-content {
+            padding: 16px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .detail-section {
+            margin-bottom: 20px;
+        }
+
+        .detail-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .detail-label {
+            font-size: 11px;
+            font-weight: 500;
+            color: #5f6368;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .detail-value {
+            font-size: 14px;
+            color: #202124;
+        }
+
+        .detail-value.code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #e8eaed;
+            word-break: break-all;
+        }
+
+        .data-block {
+            background: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .data-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #f1f3f4;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            color: #5f6368;
+        }
+
+        .data-header:hover {
+            background: #e8eaed;
+        }
+
+        .data-content {
+            padding: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .data-content.collapsed {
+            display: none;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #5f6368;
+        }
+
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #e8eaed;
+            border-top-color: #1a73e8;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Error */
+        .error {
+            color: #d93025;
+            background: #fce8e6;
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        /* Timeline */
+        .timeline-bar {
+            height: 4px;
+            background: #e8eaed;
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .timeline-fill {
+            height: 100%;
+            background: #1a73e8;
+            border-radius: 2px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+            margin-bottom: 10px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            color: #5f6368;
+        }
+
+        .tab:hover {
+            background-color: #f0f0f0;
+        }
+
+        .tab.active {
+            border-bottom-color: #4CAF50;
+            font-weight: bold;
+            color: #202124;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Graph Container */
+        .graph-container {
+            padding: 20px;
+            min-height: 600px;
+            position: relative;
+            overflow: auto;
+            background: #f8f9fa;
+        }
+
+        #graphSvg {
+            width: 100%;
+            height: 400px;
+        }
+
+        /* Live Node Styles */
+        .live-node {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            transition: all 0.3s;
+        }
+
+        .live-node.running {
+            border-color: #1a73e8;
+            background: #e8f0fe;
+        }
+
+        .live-node.running::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: #1a73e8;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 1s infinite;
+        }
+
+        .live-node.completed {
+            border-color: #34a853;
+            background: #e6f4ea;
+        }
+
+        .live-node.completed::before {
+            content: '✓';
+            color: #34a853;
+            margin-right: 8px;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(0.8);
+            }
+        }
+
+        /* Graph Node SVG Styles */
+        .graph-node {
+            cursor: pointer;
+        }
+
+        .graph-node rect {
+            rx: 8;
+            ry: 8;
+            stroke-width: 2;
+        }
+
+        .graph-node.running rect {
+            stroke: #1a73e8;
+            fill: #e8f0fe;
+            animation: node-pulse 1.5s infinite;
+        }
+
+        @keyframes node-pulse {
+
+            0%,
+            100% {
+                stroke-width: 2;
+            }
+
+            50% {
+                stroke-width: 4;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Agent Trace Debugger</h1>
+        </header>
+
+        <div class="input-section">
+            <input type="text" id="taskInput" placeholder="Enter a task (e.g., Check my calendar for tomorrow)" />
+            <select id="modeSelect">
+                <option value="traced">Original (Tool-per-Agent)</option>
+                <option value="single_dispatch">Single Dispatch Tool</option>
+                <option value="advanced">Advanced Single Dispatch</option>
+            </select>
+            <button id="executeBtn">Execute</button>
+        </div>
+
+        <div class="stats-bar" id="statsBar" style="display: none;">
+            <div class="stat-item">
+                <span class="stat-label">Nodes</span>
+                <span class="stat-value" id="totalNodes">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Duration</span>
+                <span class="stat-value" id="totalDuration">0ms</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Subagents</span>
+                <span class="stat-value" id="agentsCalled">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">LLM Calls</span>
+                <span class="stat-value" id="llmCalls">0</span>
+            </div>
+        </div>
+
+        <div class="result-section" id="resultSection" style="display: none;">
+            <h3>Result</h3>
+            <div class="result-content" id="resultContent"></div>
+        </div>
+
+        <div class="main-layout">
+            <div class="trace-panel">
+                <div class="panel-header">
+                    <div class="tabs">
+                        <button class="tab active" id="tabTrace" onclick="switchTab('trace')">Execution Trace</button>
+                        <button class="tab" id="tabGraph" onclick="switchTab('graph')">Node Graph</button>
+                    </div>
+                </div>
+
+                <!-- Execution Trace Tab -->
+                <div class="tab-content active" id="contentTrace">
+                    <div class="trace-content" id="traceContent">
+                        <div class="empty-state">
+                            Enter a task and click Execute to see the trace
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Node Graph Tab -->
+                <div class="tab-content" id="contentGraph" style="display:none;">
+                    <div class="graph-container" id="graphContainer">
+                        <svg id="graphSvg" width="100%" height="400"></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="details-panel">
+                <div class="panel-header">Node Details</div>
+                <div class="details-content" id="detailsContent">
+                    <div class="empty-state">
+                        Click on a node to see details
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTrace = null;
+        let availableTools = [];
+        let executionFinished = false;
+        let selectedNodeId = null;
+
+        document.getElementById('executeBtn').addEventListener('click', executeTask);
+        document.getElementById('taskInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') executeTask();
+        });
+
+        async function executeTask() {
+            const task = document.getElementById('taskInput').value.trim();
+            const mode = document.getElementById('modeSelect').value;
+            if (!task) return;
+
+            const btn = document.getElementById('executeBtn');
+            const traceContent = document.getElementById('traceContent');
+            const resultSection = document.getElementById('resultSection');
+            const statsBar = document.getElementById('statsBar');
+
+            btn.disabled = true;
+            btn.textContent = 'Running...';
+            traceContent.innerHTML = `<div class="loading"><div class="spinner"></div>Starting ${mode} mode...</div>`;
+            resultSection.style.display = 'none';
+            statsBar.style.display = 'none';
+
+            try {
+                // Start streaming execution with mode
+                const startRes = await fetch('/execute-stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ task, mode })
+                });
+
+                if (!startRes.ok) {
+                    throw new Error('Failed to start execution');
+                }
+
+                // Get tools from response
+                const startData = await startRes.json();
+                if (startData.tools) {
+                    availableTools = startData.tools;
+                    console.log('Available tools:', availableTools);
+                } else {
+                    console.log('No tools received');
+                }
+
+                // Connect to SSE stream for real-time updates
+                const eventSource = new EventSource('/stream');
+                let updateCount = 0;
+
+                eventSource.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+
+                        if (data.type === 'update' && data.trace) {
+                            updateCount++;
+                            currentTrace = data.trace;
+
+                            // Update the currently active tab
+                            if (document.getElementById('contentGraph').classList.contains('active')) {
+                                renderGraph(data.trace);
+                            } else {
+                                displayTrace(data.trace);
+                            }
+                            displayStats(data.trace);
+
+                            // Update button to show progress
+                            btn.textContent = `Running... (${countNodes(data.trace)} nodes)`;
+                        }
+
+                        if (data.type === 'complete') {
+                            eventSource.close();
+                            displayResult(data.result);
+                            btn.disabled = false;
+                            btn.textContent = 'Execute';
+
+                            // Final update of the graph if we have trace data
+                            if (currentTrace && document.getElementById('contentGraph').classList.contains('active')) {
+                                renderGraph(currentTrace);
+                            }
+                        }
+
+                        if (data.type === 'error') {
+                            eventSource.close();
+                            traceContent.innerHTML = `<div class="error">Error: ${data.error}</div>`;
+                            btn.disabled = false;
+                            btn.textContent = 'Execute';
+                        }
+                    } catch (parseError) {
+                        console.error('Parse error:', parseError);
+                    }
+                };
+
+                eventSource.onerror = (error) => {
+                    console.error('SSE error:', error);
+                    eventSource.close();
+                    btn.disabled = false;
+                    btn.textContent = 'Execute';
+                };
+
+            } catch (error) {
+                traceContent.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                btn.disabled = false;
+                btn.textContent = 'Execute';
+            }
+        }
+
+        function countNodes(node) {
+            let count = 1;
+            if (node.children) {
+                node.children.forEach(child => count += countNodes(child));
+            }
+            return count;
+        }
+
+        function handleNodeClick(nodeId) {
+            const nodeData = window.graphNodeData && window.graphNodeData[nodeId];
+            if (nodeData) {
+                showDetails(nodeData);
+            }
+        }
+
+        function showDetails(node) {
+            const d = document.getElementById('detailsContent');
+            if (!d) return;
+
+            const data = node.data || node;
+            let html = `
+                <div class="detail-section">
+                    <div class="detail-label">Name</div>
+                    <div class="detail-value">${data.name || 'N/A'}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">Type</div>
+                    <div class="detail-value">${data.type || 'N/A'}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">Duration</div>
+                    <div class="detail-value">${data.duration_ms || 0}ms</div>
+                </div>
+            `;
+
+            if (data.input) {
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Input</div>
+                        <div class="detail-value code">${JSON.stringify(data.input, null, 2)}</div>
+                    </div>
+                `;
+            }
+
+            if (data.output) {
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Output</div>
+                        <div class="detail-value code">${JSON.stringify(data.output, null, 2)}</div>
+                    </div>
+                `;
+            }
+
+            d.innerHTML = html;
+        }
+
+        function displayTrace(trace) {
+            if (!trace) {
+                document.getElementById('traceContent').innerHTML = '<div class="empty-state">No trace data</div>';
+                return;
+            }
+            document.getElementById('traceContent').innerHTML = renderNode(trace, 0);
+        }
+
+        function renderNode(node, depth) {
+            const hasChildren = node.children && node.children.length > 0;
+            const durationDisplay = node.duration_ms ? `${node.duration_ms.toFixed(0)}ms` : '—';
+
+            // Source badge removed per user request
+
+            let html = `
+                <div class="trace-node">
+                    <div class="node-row" onclick="selectNode('${node.id}')" id="node-${node.id}">
+                        <div class="node-indent" style="width: ${depth * 16}px"></div>
+                        <div class="node-toggle">${hasChildren ? '▼' : ''}</div>
+                        <span class="node-type ${node.type}">${node.type}</span>
+                        <span class="node-name">${node.name}</span>
+                        <span class="node-duration">${durationDisplay}</span>
+                    </div>
+            `;
+
+            if (hasChildren) {
+                html += '<div class="node-children">';
+                for (const child of node.children) {
+                    html += renderNode(child, depth + 1);
+                }
+                html += '</div>';
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function selectNode(nodeId) {
+            // Update selection state
+            if (selectedNodeId) {
+                const prev = document.getElementById(`node-${selectedNodeId}`);
+                if (prev) prev.classList.remove('selected');
+            }
+
+            selectedNodeId = nodeId;
+            const curr = document.getElementById(`node-${nodeId}`);
+            if (curr) curr.classList.add('selected');
+
+            // Find and display node details
+            const node = findNode(currentTrace, nodeId);
+            if (node) displayNodeDetails(node);
+        }
+
+        function findNode(node, nodeId) {
+            if (node.id === nodeId) return node;
+            if (node.children) {
+                for (const child of node.children) {
+                    const found = findNode(child, nodeId);
+                    if (found) return found;
+                }
+            }
+            return null;
+        }
+
+        function displayNodeDetails(node) {
+            const content = document.getElementById('detailsContent');
+
+            let html = `
+                <div class="detail-section">
+                    <div class="detail-label">Name</div>
+                    <div class="detail-value code">${node.name}</div>
+                </div>
+                
+                <div class="detail-section">
+                    <div class="detail-label">Type</div>
+                    <div class="detail-value">${node.type}</div>
+                </div>
+            `;
+
+            // Source section removed per user request
+
+            // Module and function sections removed per user request
+
+            if (node.file_path && node.line_number) {
+                const shortPath = node.file_path.split('/').slice(-2).join('/');
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Location</div>
+                        <div class="detail-value code">${shortPath}:${node.line_number}</div>
+                    </div>
+                `;
+            }
+
+            html += `
+                <div class="detail-section">
+                    <div class="detail-label">Duration</div>
+                    <div class="detail-value">${node.duration_ms ? node.duration_ms.toFixed(2) + 'ms' : '—'}</div>
+                    <div class="timeline-bar">
+                        <div class="timeline-fill" style="width: ${Math.min(100, (node.duration_ms || 0) / 100)}%"></div>
+                    </div>
+                </div>
+            `;
+
+            if (node.input) {
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Input</div>
+                        <div class="data-block">
+                            <div class="data-header" onclick="toggleData(this)">
+                                <span>JSON Data</span>
+                                <span>▼</span>
+                            </div>
+                            <div class="data-content">${formatJSON(node.input)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (node.output) {
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Output</div>
+                        <div class="data-block">
+                            <div class="data-header" onclick="toggleData(this)">
+                                <span>JSON Data</span>
+                                <span>▼</span>
+                            </div>
+                            <div class="data-content">${formatJSON(node.output)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (node.metadata && Object.keys(node.metadata).length > 0) {
+                html += `
+                    <div class="detail-section">
+                        <div class="detail-label">Metadata</div>
+                        <div class="data-block">
+                            <div class="data-header" onclick="toggleData(this)">
+                                <span>Additional Info</span>
+                                <span>▼</span>
+                            </div>
+                            <div class="data-content">${formatJSON(node.metadata)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            content.innerHTML = html;
+        }
+
+        function toggleData(header) {
+            const content = header.nextElementSibling;
+            const arrow = header.querySelector('span:last-child');
+            content.classList.toggle('collapsed');
+            arrow.textContent = content.classList.contains('collapsed') ? '▶' : '▼';
+        }
+
+        function formatJSON(data) {
+            try {
+                if (typeof data === 'string') {
+                    try {
+                        data = JSON.parse(data);
+                    } catch {
+                        return escapeHtml(data);
+                    }
+                }
+                return escapeHtml(JSON.stringify(data, null, 2));
+            } catch {
+                return escapeHtml(String(data));
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function displayResult(result) {
+            const section = document.getElementById('resultSection');
+            const content = document.getElementById('resultContent');
+            section.style.display = 'block';
+            content.textContent = result;
+        }
+
+        function displayStats(trace) {
+            if (!trace) return;
+
+            const statsBar = document.getElementById('statsBar');
+            statsBar.style.display = 'flex';
+
+            let stats = { nodes: 0, subagents: 0, llmCalls: 0, totalDuration: 0 };
+
+            function count(node) {
+                stats.nodes++;
+                if (node.type === 'subagent') stats.subagents++;
+                if (node.type === 'llm') stats.llmCalls++;
+                if (node.duration_ms) stats.totalDuration += node.duration_ms;
+                if (node.children) node.children.forEach(count);
+            }
+            count(trace);
+
+            document.getElementById('totalNodes').textContent = stats.nodes;
+            document.getElementById('totalDuration').textContent = stats.totalDuration.toFixed(0) + 'ms';
+            document.getElementById('agentsCalled').textContent = stats.subagents;
+            document.getElementById('llmCalls').textContent = stats.llmCalls;
+        }
+
+        // Tab switching
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => {
+                c.classList.remove('active');
+                c.style.display = 'none';
+            });
+
+            if (tab === 'trace') {
+                document.getElementById('tabTrace').classList.add('active');
+                document.getElementById('contentTrace').classList.add('active');
+                document.getElementById('contentTrace').style.display = 'block';
+            } else {
+                document.getElementById('tabGraph').classList.add('active');
+                document.getElementById('contentGraph').classList.add('active');
+                document.getElementById('contentGraph').style.display = 'block';
+                if (currentTrace) renderGraph(currentTrace);
+            }
+        }
+
+        // Render node graph visualization
+        function renderGraph(trace) {
+            console.log('renderGraph called with trace:', trace);
+            if (!trace) {
+                console.log('No trace data to render');
+                return;
+            }
+            const svg = document.getElementById('graphSvg');
+            if (!svg) {
+                console.error('SVG element not found');
+                return;
+            }
+            svg.innerHTML = '';
+
+            const nodes = [];
+            const links = [];
+            let currentX = 150;
+            const baseY = 200;
+
+            // Process entire trace tree recursively
+            function processNode(node, parentId = null, depth = 0, parentX = 150, parentY = baseY) {
+                // Calculate position based on node type and depth
+                let nodeX = parentX;
+                let nodeY = parentY;
+
+                if (node.type === 'supervisor') {
+                    // Supervisor at the start
+                    nodeX = currentX;
+                    nodeY = baseY;
+                } else if (node.type === 'parallel_group') {
+                    // Parallel group container
+                    currentX += 250;
+                    nodeX = currentX;
+                    nodeY = baseY;
+                } else if (node.type === 'llm' && parentId) {
+                    // LLM below its parent
+                    nodeY = parentY + 120;
+                } else if (node.type === 'tool') {
+                    // Tool to the right
+                    currentX += 250;
+                    nodeX = currentX;
+                } else if (node.type === 'subagent') {
+                    // For parallel execution, spread subagents vertically
+                    const parentNode = nodes.find(n => n.id === parentId);
+                    if (parentNode && parentNode.type === 'parallel_group') {
+                        // Count existing subagents under this parallel group
+                        const siblingCount = nodes.filter(n =>
+                            n.data && n.data.parent_id === parentId && n.type === 'subagent'
+                        ).length;
+                        nodeX = parentX + 200;
+                        nodeY = baseY - 100 + (siblingCount * 150);
+                    } else {
+                        // Normal sequential placement
+                        currentX += 250;
+                        nodeX = currentX;
+                    }
+                } else if (depth > 0) {
+                    // Other nodes positioned based on depth
+                    nodeX = parentX + (depth * 200);
+                }
+
+                // Add node
+                const nodeObj = {
+                    id: node.id,
+                    name: node.name || node.type,
+                    type: node.type,
+                    x: nodeX,
+                    y: nodeY,
+                    data: node,
+                    depth: depth
+                };
+                nodes.push(nodeObj);
+
+                // Add link from parent
+                if (parentId) {
+                    // Check if this is part of executed path
+                    const isExecutedPath = node.type === 'tool' || node.type === 'subagent' ||
+                        node.type === 'llm' ||
+                        (parentId && nodes.find(n => n.id === parentId)?.type === 'tool-selected');
+
+                    links.push({
+                        id: `link-${parentId}-${node.id}`,
+                        source: parentId,
+                        target: node.id,
+                        type: determineLineType(parentX, parentY, nodeX, nodeY),
+                        executed: isExecutedPath
+                    });
+                }
+
+                // Process children recursively
+                if (node.children && node.children.length > 0) {
+                    // Special handling for supervisor's LLM that makes tool decision
+                    if (node.type === 'llm' && parentId && nodes.find(n => n.id === parentId && n.type === 'supervisor')) {
+                        // This is the main decision-making LLM
+
+                        // First, show all available tools as options
+                        const toolX = nodeX + 300;
+                        const toolSpacing = 70;
+                        const startY = baseY - ((availableTools.length - 1) * toolSpacing) / 2;
+
+                        // Find which tool was actually used
+                        const actualTool = node.children.find(c => c.type === 'tool');
+
+                        // Display ALL tools as options
+                        availableTools.forEach((tool, i) => {
+                            const toolY = startY + (i * toolSpacing);
+                            const toolNodeId = `tool-option-${node.id}-${i}`;
+                            const isSelected = actualTool && actualTool.name === tool.name;
+
+                            // Add tool option node
+                            nodes.push({
+                                id: toolNodeId,
+                                name: tool.name,
+                                type: isSelected ? 'tool-selected' : 'tool-option',
+                                x: toolX,
+                                y: toolY,
+                                data: tool,
+                                depth: depth + 1,
+                                isSelected: isSelected
+                            });
+
+                            // Link from supervisor to tool option
+                            const supervisorNode = nodes.find(n => n.type === 'supervisor');
+                            if (supervisorNode) {
+                                links.push({
+                                    id: `link-${supervisorNode.id}-${toolNodeId}`,
+                                    source: supervisorNode.id,
+                                    target: toolNodeId,
+                                    type: 'horizontal',
+                                    executed: isSelected // Mark as executed path if selected
+                                });
+                            }
+
+                            // If this tool was selected, process its execution
+                            if (isSelected && actualTool) {
+                                // Process the actual tool execution and its children (subagents, etc.)
+                                if (actualTool.children) {
+                                    actualTool.children.forEach((child, j) => {
+                                        processNode(child, toolNodeId, depth + 2, toolX + 250, toolY);
+                                    });
+                                }
+                            }
+                        });
+
+                        // Process other non-tool children
+                        node.children.filter(c => c.type !== 'tool').forEach((child, i) => {
+                            processNode(child, node.id, depth + 1, nodeX, nodeY);
+                        });
+                    } else {
+                        // Normal processing for other nodes
+                        node.children.forEach((child, i) => {
+                            const childY = nodeY + (i * 60);
+                            processNode(child, node.id, depth + 1, nodeX, childY);
+                        });
+                    }
+                }
+            }
+
+            function determineLineType(x1, y1, x2, y2) {
+                if (x1 === x2 && y1 < y2) return 'down';
+                if (x1 === x2 && y1 > y2) return 'up';
+                if (y1 === y2 && x1 < x2) return 'horizontal';
+                if (x1 > x2) return 'return';
+                return 'diagonal';
+            }
+
+            // Start processing from root
+            processNode(trace);
+
+            // Calculate SVG dimensions with padding
+            const padding = 100;
+            const minX = Math.min(...nodes.map(n => n.x)) - padding;
+            const minY = Math.min(...nodes.map(n => n.y)) - padding;
+            const maxX = Math.max(...nodes.map(n => n.x)) + padding + 140; // Add node width
+            const maxY = Math.max(...nodes.map(n => n.y)) + padding + 50;  // Add node height
+
+            const width = maxX - minX;
+            const height = maxY - minY;
+
+            svg.setAttribute('width', Math.max(width, 1000));
+            svg.setAttribute('height', Math.max(height, 600));
+            svg.setAttribute('viewBox', `${minX} ${minY} ${width} ${height}`);
+
+            // Draw everything
+            drawGraph();
+
+            function drawGraph() {
+                let svgContent = '';
+
+                // Add arrow markers definition
+                svgContent += `
+                    <defs>
+                        <marker id="arrow-1a73e8" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L0,6 L9,3 z" fill="#1a73e8"/>
+                        </marker>
+                        <marker id="arrow-dadce0" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                            <path d="M0,0 L0,6 L9,3 z" fill="#dadce0"/>
+                        </marker>
+                    </defs>
+                `;
+
+                // Draw links with message flow
+                links.forEach(link => {
+                    const source = nodes.find(n => n.id === link.source);
+                    const target = nodes.find(n => n.id === link.target);
+                    if (!source || !target) return;
+
+                    let path = '';
+                    // Executed paths are blue, others are gray
+                    const strokeColor = link.executed ? '#1a73e8' : '#dadce0';
+                    const strokeWidth = link.executed ? 3 : 2;
+                    const opacity = link.executed === false ? 0.4 : 1;
+
+                    // Determine message type based on source and target
+                    let messageLabel = '';
+                    if (source.type === 'llm' && target.type === 'tool') {
+                        messageLabel = 'execute';
+                    } else if (source.type === 'tool' && target.type === 'llm') {
+                        messageLabel = 'result';
+                    } else if (source.type === 'supervisor' && target.type === 'llm') {
+                        messageLabel = 'analyze';
+                    } else if (source.type === 'llm' && target.type === 'subagent') {
+                        messageLabel = 'delegate';
+                    }
+
+                    if (link.type === 'down') {
+                        path = `M${source.x},${source.y + 30} L${target.x},${target.y - 30}`;
+                    } else if (link.type === 'up') {
+                        path = `M${source.x},${source.y - 30} L${target.x},${target.y + 30}`;
+                    } else if (link.type === 'return') {
+                        // Curved return path
+                        const midX = source.x - 80;
+                        path = `M${source.x - 50},${source.y} C${midX},${source.y} ${midX},${target.y} ${target.x - 50},${target.y}`;
+                    } else if (link.type === 'horizontal') {
+                        // Curved horizontal path
+                        const midX = (source.x + target.x) / 2;
+                        path = `M${source.x + 90},${source.y} C${midX},${source.y} ${midX},${target.y} ${target.x - 90},${target.y}`;
+                    } else {
+                        // Diagonal or default
+                        path = `M${source.x},${source.y} L${target.x},${target.y}`;
+                    }
+
+                    // Draw the path
+                    svgContent += `
+                        <g>
+                            <path id="${link.id}" d="${path}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" opacity="${opacity}" marker-end="url(#arrow-${strokeColor.replace('#', '')})"/>
+                    `;
+
+                    // Add message label on the link
+                    if (messageLabel && link.executed) {
+                        const midX = (source.x + target.x) / 2;
+                        const midY = (source.y + target.y) / 2;
+                        svgContent += `
+                            <rect x="${midX - 25}" y="${midY - 10}" width="50" height="20" fill="white" stroke="${strokeColor}" stroke-width="1" rx="3" opacity="0.9"/>
+                            <text x="${midX}" y="${midY + 3}" text-anchor="middle" font-size="10" fill="${strokeColor}" font-weight="500">${messageLabel}</text>
+                        `;
+                    }
+
+                    svgContent += `</g>`;
+                });
+
+                // Draw nodes
+                nodes.forEach(node => {
+                    let fill = '#f1f3f4', stroke = '#5f6368';
+
+                    switch (node.type) {
+                        case 'supervisor': fill = '#e6f4ea'; stroke = '#137333'; break;
+                        case 'parallel_group': fill = '#e8f0fe'; stroke = '#1a73e8'; break;
+                        case 'llm': fill = '#fef7e0'; stroke = '#b06000'; break;
+                        case 'tool-option': fill = '#f1f3f4'; stroke = '#999'; break;
+                        case 'tool-selected': fill = '#e6f4ea'; stroke = '#137333'; break;
+                        case 'subagent': fill = '#fce8e6'; stroke = '#d93025'; break;
+                    }
+
+                    // Store node data for click handling
+                    if (!window.graphNodeData) window.graphNodeData = {};
+                    window.graphNodeData[node.id] = node.data;
+
+                    // Extract decision/message info from node data
+                    let nodeLabel = node.name.substring(0, 18);
+                    let extraInfo = '';
+
+                    if (node.type === 'llm' && node.data) {
+                        // Show decision for LLM nodes
+                        if (node.data.input_data && node.data.input_data.last_message) {
+                            const msg = node.data.input_data.last_message;
+                            if (msg.includes('call') || msg.includes('use')) {
+                                extraInfo = '→ Tool Decision';
+                            } else if (msg.includes('result') || msg.includes('output')) {
+                                extraInfo = '→ Response';
+                            }
+                        }
+                        // Adjust node size for LLM to show more info
+                        svgContent += `
+                            <g class="graph-node" onclick="handleNodeClick('${node.id}')" transform="translate(${node.x - 90}, ${node.y - 30})">
+                                <rect width="180" height="60" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2" opacity="0.95"/>
+                                <text x="90" y="18" text-anchor="middle" font-size="11" font-weight="600" fill="${stroke}">${node.type.toUpperCase()}</text>
+                                <text x="90" y="35" text-anchor="middle" font-size="10" fill="#202124">${nodeLabel}</text>
+                                <text x="90" y="48" text-anchor="middle" font-size="9" fill="#5f6368" font-style="italic">${extraInfo}</text>
+                            </g>
+                        `;
+                    } else if (node.type === 'tool' && node.data && node.data.input_data) {
+                        // Show input snippet for tool nodes
+                        const input = node.data.input_data.input || '';
+                        const snippet = input.substring(0, 30) + (input.length > 30 ? '...' : '');
+                        svgContent += `
+                            <g class="graph-node" onclick="handleNodeClick('${node.id}')" transform="translate(${node.x - 90}, ${node.y - 30})">
+                                <rect width="180" height="60" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2" opacity="0.95"/>
+                                <text x="90" y="18" text-anchor="middle" font-size="11" font-weight="600" fill="${stroke}">TOOL</text>
+                                <text x="90" y="35" text-anchor="middle" font-size="10" fill="#202124">${nodeLabel}</text>
+                                <text x="90" y="48" text-anchor="middle" font-size="8" fill="#5f6368">"${snippet}"</text>
+                            </g>
+                        `;
+                    } else {
+                        // Default node rendering
+                        svgContent += `
+                            <g class="graph-node" onclick="handleNodeClick('${node.id}')" transform="translate(${node.x - 70}, ${node.y - 25})">
+                                <rect width="140" height="50" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+                                <text x="70" y="20" text-anchor="middle" font-size="11" font-weight="500" fill="${stroke}">${node.type.replace('-', ' ').toUpperCase()}</text>
+                                <text x="70" y="35" text-anchor="middle" font-size="10" fill="#202124">${nodeLabel}</text>
+                            </g>
+                        `;
+                    }
+                });
+
+                // No animations - just show executed path in blue
+                svg.innerHTML = svgContent;
+            }
+        }
+
+        // Real-time streaming execution
+        async function executeWithStreaming() {
+            const task = document.getElementById('taskInput').value.trim();
+            if (!task) return;
+
+            document.getElementById('executeBtn').disabled = true;
+            document.getElementById('traceContent').innerHTML = '<div class="empty-state">Connecting...</div>';
+
+            try {
+                // Start execution
+                const startRes = await fetch('/execute-stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ task })
+                });
+
+                if (!startRes.ok) throw new Error('Failed to start');
+
+                // Listen to SSE stream
+                const eventSource = new EventSource('/stream');
+
+                eventSource.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    if (data.type === 'update' && data.trace) {
+                        currentTrace = data.trace;
+                        displayTrace(data.trace);
+                        displayStats(data.trace);
+                    }
+
+                    if (data.type === 'complete') {
+                        eventSource.close();
+                        displayResult(data.result);
+                        document.getElementById('executeBtn').disabled = false;
+                    }
+
+                    if (data.type === 'error') {
+                        eventSource.close();
+                        document.getElementById('traceContent').innerHTML =
+                            `<div class="empty-state" style="color:#d93025;">Error: ${data.error}</div>`;
+                        document.getElementById('executeBtn').disabled = false;
+                    }
+                };
+
+                eventSource.onerror = () => {
+                    eventSource.close();
+                    document.getElementById('executeBtn').disabled = false;
+                };
+
+            } catch (error) {
+                document.getElementById('traceContent').innerHTML =
+                    `<div class="empty-state" style="color:#d93025;">Error: ${error.message}</div>`;
+                document.getElementById('executeBtn').disabled = false;
+            }
+        }
+    </script>
+</body>
+
+</html>
