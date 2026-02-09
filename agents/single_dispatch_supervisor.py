@@ -1,67 +1,40 @@
 """
 Single Dispatch Tool Pattern Implementation
 하나의 파라미터화된 도구로 여러 서브에이전트를 호출하는 패턴
+
+설정은 config/agents.yaml에서 로드됩니다.
 """
 
-from typing import Optional, Dict, Any, Literal
-from enum import Enum
+from typing import Optional, Dict, Any
+from importlib import import_module
 from langchain.tools import tool
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
 from langchain_core.messages import HumanMessage, AIMessage
 from utils.callbacks import tracing_callback
 from utils.tracer import global_tracer
-import json
+from config import get_agent_registry, get_supervisor_config
 
-# 에이전트 타입 정의 (Discovery를 위한 Enum)
-class AgentType(str, Enum):
-    CALENDAR = "calendar"
-    EMAIL = "email"
-    RESEARCH = "research"
-    WRITER = "writer"
-    REVIEWER = "reviewer"
-
-# 에이전트 레지스트리 (동적으로 확장 가능)
-AGENT_REGISTRY: Dict[str, dict] = {
-    AgentType.CALENDAR: {
-        "name": "calendar",
-        "description": "Calendar management specialist for scheduling meetings, checking availability, and managing events",
-        "capabilities": ["schedule_meeting", "check_availability", "list_events", "reschedule", "cancel_meeting"],
-        "model": "gpt-4o-mini",
-        "temperature": 0
-    },
-    AgentType.EMAIL: {
-        "name": "email",
-        "description": "Email specialist for drafting, sending emails and managing inbox",
-        "capabilities": ["draft_email", "send_email", "check_inbox", "search_emails", "manage_drafts"],
-        "model": "gpt-4o-mini",
-        "temperature": 0.3
-    },
-    AgentType.RESEARCH: {
-        "name": "research",
-        "description": "Research specialist for gathering information and fact-finding",
-        "capabilities": ["web_search", "data_analysis", "fact_checking", "source_verification"],
-        "model": "gpt-4o",
-        "temperature": 0.1
-    },
-    AgentType.WRITER: {
-        "name": "writer",
-        "description": "Content creation specialist for writing and editing",
-        "capabilities": ["create_content", "edit_text", "proofread", "format_document"],
-        "model": "gpt-4o",
-        "temperature": 0.7
-    },
-    AgentType.REVIEWER: {
-        "name": "reviewer",
-        "description": "Review specialist for code review, document review, and quality assurance",
-        "capabilities": ["code_review", "document_review", "quality_check", "provide_feedback"],
-        "model": "gpt-4o",
-        "temperature": 0
-    }
-}
+# 설정 파일에서 에이전트 레지스트리 로드
+AGENT_REGISTRY: Dict[str, dict] = get_agent_registry()
 
 # 서브에이전트 인스턴스 캐시 (싱글톤 패턴)
 _agent_instances: Dict[str, Any] = {}
+
+
+def _load_tools(tools_module: Optional[str], tools_function: Optional[str]) -> list:
+    """동적으로 도구 모듈을 로드합니다."""
+    if not tools_module or not tools_function:
+        return []
+    
+    try:
+        module = import_module(tools_module)
+        get_tools_func = getattr(module, tools_function)
+        return get_tools_func()
+    except (ImportError, AttributeError) as e:
+        print(f"Warning: Failed to load tools from {tools_module}.{tools_function}: {e}")
+        return []
+
 
 def _get_or_create_agent(agent_name: str) -> Any:
     """에이전트 인스턴스를 가져오거나 생성 (싱글톤)"""
@@ -71,15 +44,11 @@ def _get_or_create_agent(agent_name: str) -> Any:
 
         config = AGENT_REGISTRY[agent_name]
 
-        # Import specific tools based on agent type
-        tools = []
-        if agent_name == AgentType.CALENDAR:
-            from tools.calendar_tools import get_calendar_tools
-            tools = get_calendar_tools()
-        elif agent_name == AgentType.EMAIL:
-            from tools.email_tools import get_email_tools
-            tools = get_email_tools()
-        # Research, Writer, Reviewer는 현재 도구 없이 LLM만 사용
+        # 동적으로 도구 로드
+        tools = _load_tools(
+            config.get("tools_module"),
+            config.get("tools_function")
+        )
 
         # Create agent with specific configuration
         llm = ChatOpenAI(
@@ -99,6 +68,17 @@ Focus on your specialized area and provide detailed, accurate responses."""
         )
 
     return _agent_instances[agent_name]
+
+
+def clear_agent_cache():
+    """에이전트 캐시를 초기화합니다. 설정 변경 후 호출하세요."""
+    global _agent_instances, AGENT_REGISTRY
+    _agent_instances.clear()
+    # 설정 다시 로드
+    from config import reload_config
+    reload_config()
+    AGENT_REGISTRY = get_agent_registry()
+
 
 @tool
 def task(agent_name: str, description: str) -> str:
@@ -155,6 +135,7 @@ def task(agent_name: str, description: str) -> str:
     except Exception as e:
         return f"Error executing {agent_name} agent: {str(e)}"
 
+
 @tool
 def list_agents() -> str:
     """List all available agents and their capabilities.
@@ -170,6 +151,7 @@ def list_agents() -> str:
         agents_info.append(info)
 
     return "Available Agents:\n\n" + "\n\n".join(agents_info)
+
 
 @tool
 def search_agents(capability: str) -> str:
@@ -206,12 +188,16 @@ def search_agents(capability: str) -> str:
 
     return "\n".join(results)
 
+
 def create_single_dispatch_supervisor():
     """Create a supervisor that uses single dispatch tool pattern"""
 
+    # 설정에서 supervisor 모델 정보 로드
+    supervisor_config = get_supervisor_config()
+
     llm = ChatOpenAI(
-        model="gpt-4o-mini",
-        temperature=0,
+        model=supervisor_config.model,
+        temperature=supervisor_config.temperature,
         callbacks=[tracing_callback]
     )
 
@@ -251,6 +237,7 @@ def create_single_dispatch_supervisor():
     )
 
     return supervisor
+
 
 def run_single_dispatch_supervisor(task_description: str,
                                    session_id: Optional[str] = None) -> dict:
@@ -299,6 +286,7 @@ def run_single_dispatch_supervisor(task_description: str,
         global_tracer.add_detail("error", str(e))
         global_tracer.end_trace(output_data={"error": str(e)})
         raise
+
 
 # Example usage
 if __name__ == "__main__":
