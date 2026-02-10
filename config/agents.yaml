@@ -1,0 +1,82 @@
+# Agent Configuration File
+# 에이전트 설정을 외부화하여 코드 수정 없이 설정 변경 가능
+
+# 기본 설정
+defaults:
+  model: "gpt-4o-mini"
+  temperature: 0
+  max_tokens: null
+
+# Supervisor 설정
+supervisor:
+  model: "${SUPERVISOR_MODEL:-gpt-4o-mini}"
+  temperature: 0
+
+# 에이전트 정의
+agents:
+  calendar:
+    name: "calendar"
+    description: "Calendar management specialist for scheduling meetings, checking availability, and managing events"
+    capabilities:
+      - schedule_meeting
+      - check_availability
+      - list_events
+      - reschedule
+      - cancel_meeting
+    model: "${CALENDAR_MODEL:-gpt-4o-mini}"
+    temperature: 0
+    tools_module: "tools.calendar_tools"
+    tools_function: "get_calendar_tools"
+
+  email:
+    name: "email"
+    description: "Email specialist for drafting, sending emails and managing inbox"
+    capabilities:
+      - draft_email
+      - send_email
+      - check_inbox
+      - search_emails
+      - manage_drafts
+    model: "${EMAIL_MODEL:-gpt-4o-mini}"
+    temperature: 0.3
+    tools_module: "tools.email_tools"
+    tools_function: "get_email_tools"
+
+  research:
+    name: "research"
+    description: "Research specialist for gathering information and fact-finding"
+    capabilities:
+      - web_search
+      - data_analysis
+      - fact_checking
+      - source_verification
+    model: "${RESEARCH_MODEL:-gpt-4o}"
+    temperature: 0.1
+    tools_module: null
+    tools_function: null
+
+  writer:
+    name: "writer"
+    description: "Content creation specialist for writing and editing"
+    capabilities:
+      - create_content
+      - edit_text
+      - proofread
+      - format_document
+    model: "${WRITER_MODEL:-gpt-4o}"
+    temperature: 0.7
+    tools_module: null
+    tools_function: null
+
+  reviewer:
+    name: "reviewer"
+    description: "Review specialist for code review, document review, and quality assurance"
+    capabilities:
+      - code_review
+      - document_review
+      - quality_check
+      - provide_feedback
+    model: "${REVIEWER_MODEL:-gpt-4o}"
+    temperature: 0
+    tools_module: null
+    tools_function: null
