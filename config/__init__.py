@@ -7,6 +7,7 @@ from .agent_config import (
     load_config,
     get_agent_registry,
     get_supervisor_config,
+    reload_config,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "load_config",
     "get_agent_registry",
     "get_supervisor_config",
+    "reload_config",
 ]
